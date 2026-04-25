@@ -1,5 +1,6 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { uploadBook } from "../../api/axios";
+import api from "../../api/axios";
 import { FiUploadCloud, FiFile, FiX, FiCheck, FiEdit3 } from "react-icons/fi";
 import LoadingSpinner from "../common/LoadingSpinner";
 
@@ -8,9 +9,25 @@ export default function BookUpload({ onUploadSuccess }) {
   const [title, setTitle] = useState("");
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [status, setStatus] = useState("idle"); // idle | uploading | processing | done | error
+  const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
   const inputRef = useRef(null);
+  const [maxSizeMB, setMaxSizeMB] = useState(50);
+
+  // Fetch max upload size from backend
+  useEffect(() => {
+    const fetchConfig = async () => {
+      try {
+        const res = await api.get("/config/public");
+        if (res.data?.max_upload_size_mb) {
+          setMaxSizeMB(res.data.max_upload_size_mb);
+        }
+      } catch {
+        console.warn("Could not fetch config, using default max size:", maxSizeMB, "MB");
+      }
+    };
+    fetchConfig();
+  }, []);
 
   const handleFileSelect = (e) => {
     const selected = e.target.files[0];
@@ -20,8 +37,8 @@ export default function BookUpload({ onUploadSuccess }) {
       setError("Please upload a PDF file");
       return;
     }
-    if (selected.size > 700 * 1024 * 1024) {
-      setError("File size must be under 700MB");
+    if (selected.size > maxSizeMB * 1024 * 1024) {
+      setError(`File size must be under ${maxSizeMB}MB`);
       return;
     }
 
@@ -29,7 +46,6 @@ export default function BookUpload({ onUploadSuccess }) {
     setError("");
     setStatus("idle");
 
-    // Auto-suggest title from filename
     const suggestedTitle = selected.name
       .replace(/\.pdf$/i, "")
       .replace(/[_-]/g, " ")
@@ -89,7 +105,6 @@ export default function BookUpload({ onUploadSuccess }) {
         Upload Textbook
       </h2>
 
-      {/* Drop Zone */}
       {!file ? (
         <label className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-dark-600 rounded-xl cursor-pointer hover:border-accent-500 hover:bg-dark-800/50 transition-all">
           <FiUploadCloud className="w-10 h-10 text-dark-400 mb-3" />
@@ -97,7 +112,7 @@ export default function BookUpload({ onUploadSuccess }) {
             <span className="text-accent-400 font-medium">Click to upload</span>{" "}
             or drag and drop
           </p>
-          <p className="text-xs text-dark-500">PDF only, up to 700MB</p>
+          <p className="text-xs text-dark-500">PDF only, up to {maxSizeMB}MB</p>
           <input
             ref={inputRef}
             type="file"
@@ -108,7 +123,6 @@ export default function BookUpload({ onUploadSuccess }) {
         </label>
       ) : (
         <div className="space-y-4">
-          {/* File Info */}
           <div className="flex items-center justify-between bg-dark-850 rounded-lg p-3 border border-dark-700">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-red-500/10 rounded-lg flex items-center justify-center">
@@ -133,7 +147,6 @@ export default function BookUpload({ onUploadSuccess }) {
             )}
           </div>
 
-          {/* Title Input */}
           {(status === "idle" || status === "error") && (
             <div>
               <label className="block text-sm font-medium text-dark-200 mb-1.5">
@@ -153,7 +166,6 @@ export default function BookUpload({ onUploadSuccess }) {
             </div>
           )}
 
-          {/* Progress */}
           {(status === "uploading" || status === "processing") && (
             <div>
               <div className="flex justify-between text-xs text-dark-400 mb-1.5">
@@ -173,7 +185,6 @@ export default function BookUpload({ onUploadSuccess }) {
             </div>
           )}
 
-          {/* Status */}
           {status === "processing" && (
             <div className="flex items-center justify-center gap-3 py-2">
               <LoadingSpinner size="sm" />
@@ -192,7 +203,6 @@ export default function BookUpload({ onUploadSuccess }) {
             </div>
           )}
 
-          {/* Upload Button */}
           {status === "idle" && (
             <button onClick={handleUpload} className="btn-primary w-full">
               Upload & Process
@@ -210,7 +220,6 @@ export default function BookUpload({ onUploadSuccess }) {
         </div>
       )}
 
-      {/* Error */}
       {error && (
         <div className="mt-4 text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3">
           {error}
